@@ -14,6 +14,7 @@ deduplicated to a single identity.
 | GitLab       | `gitlab_contributor_count.py`     | `GITLAB_PRIVATE_TOKEN`          |
 | Azure DevOps | `ado_contributor_count.py`        | `AZURE_PERSONAL_ACCESS_TOKEN`   |
 | Bitbucket    | `bitbucket_contributor_count.py`  | `BITBUCKET_ACCESS_TOKEN`        |
+| cgit         | `cgit_contributor_count.py`       | none — git over HTTP / `~/.netrc` |
 
 ## Methodology
 
@@ -23,6 +24,16 @@ deduplicated to a single identity.
   counted once (by email local-part, falling back to login/name). Contributors using a
   provider's private "noreply" email are counted as real people.
 - **Rolling window** — defaults to 90 days.
+
+> **cgit note:** cgit has no REST API, tokens, or private/public distinction. The
+> cgit script discovers repos from the index page, clones each one (bare, blobless,
+> date-bounded — metadata only), and counts authors via `git log`. The "private repos
+> only" filter doesn't apply; every discovered repo is counted. Requires `git` on PATH.
+>
+> ⚠️ **`cgit_contributor_count.py` is untested end-to-end.** Its unit tests pass and
+> repo discovery has been checked against a live cgit instance, but the full
+> clone → `git log` → count flow has not been run against a real instance. Treat it as
+> experimental and verify results before relying on them.
 
 ## Requirements
 
@@ -50,14 +61,18 @@ python3 ado_contributor_count.py ORG_NAME PROJECT_NAME [NUMBER_OF_DAYS] [--outpu
 # Bitbucket
 export BITBUCKET_ACCESS_TOKEN=...
 python3 bitbucket_contributor_count.py WORKSPACE [NUMBER_OF_DAYS] [--output FILE]
+
+# cgit  (no token; needs git on PATH)
+python3 cgit_contributor_count.py https://git.example.com/cgit [NUMBER_OF_DAYS] \
+    [--output FILE] [--repos /repo-a/ /repo-b/] [--clone-base https://git.example.com]
 ```
 
 `NUMBER_OF_DAYS` defaults to `90` for every script.
 
 ## Tests
 
-Offline unit tests for the GitHub script (mocked API — no network or token needed):
+Offline unit tests for the GitHub and cgit scripts (mocked — no network or token needed):
 
 ```bash
-python3 -m unittest test_github_recent_contributors -v
+python3 -m unittest test_github_recent_contributors test_cgit_contributor_count -v
 ```
